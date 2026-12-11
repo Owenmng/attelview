@@ -241,8 +241,9 @@ body.night header{background:rgba(10,18,24,.85)}
 #atool button.ib{width:40px;min-height:40px;border-radius:10px}
 .pane{position:relative;border-radius:14px;overflow:hidden;background:#000;border:1px solid var(--nline)}
 .vid{position:absolute;inset:0}
-.vid img,.vid canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.vid img.mir{transform:scaleX(-1)}
+.vid img,.vid video,.vid canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vid img.mir,.vid video.mir{transform:scaleX(-1)}
+.vid video{display:none;background:#000}
 .vid.nofeed img{visibility:hidden}
 .vid.nofeed::before{content:"Pas d’image de la caméra. Nouvel essai…";position:absolute;inset:0;display:grid;place-items:center;color:var(--nink2);font-size:14px}
 .vlabel{position:absolute;left:12px;top:10px;font:500 13px var(--fc);letter-spacing:.02em;color:rgba(255,255,255,.85);pointer-events:none;font-variant-numeric:tabular-nums}
@@ -457,9 +458,9 @@ body.full main{top:env(safe-area-inset-top)}
         <button class="ib" id="sndBtn" data-act="sound" aria-label="Bips de proximité"></button>
       </div>
       <div class="pane" id="paneVid">
-        <div class="vid" id="mainVid"><img class="feed" alt=""><canvas></canvas><div class="vlabel"></div></div>
+        <div class="vid" id="mainVid"><img class="feed" alt=""><video class="feed" muted playsinline autoplay></video><canvas></canvas><div class="vlabel"></div></div>
         <div id="alertBox"></div>
-        <div id="pip"><div class="vid" id="pipVid"><img class="feed" alt=""><canvas></canvas><div class="vlabel"></div></div></div>
+        <div id="pip"><div class="vid" id="pipVid"><img class="feed" alt=""><video class="feed" muted playsinline autoplay></video><canvas></canvas><div class="vlabel"></div></div></div>
         <div id="ibar"></div>
       </div>
       <div class="pane" id="pane3d"><canvas id="c3d"></canvas></div>
@@ -503,12 +504,12 @@ function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clea
 const KEY='attelview-v1';
 function defStore(){return{profiles:[],active:null,
   src:{cam:'sim',steer:'sim',hitch:'sim',us:'sim',rev:'sim'},fallback:true,
-  conn:{mode:'sim',ws:'ws://192.168.4.1:8765',cam1:'http://192.168.4.1:8080/cam1.mjpg',cam2:'http://192.168.4.1:8080/cam2.mjpg'},
+  conn:{mode:'sim',ws:'ws://192.168.4.1:8765',cam1:'http://192.168.4.1:8080/cam1.mjpg',cam2:'http://192.168.4.1:8080/cam2.mjpg',rtc1:'http://192.168.4.1:8889/cam',rtc2:''},
   cams:{c1:{h:1.0,pitch:30,fov:120},c2:{h:1.55,pitch:40,fov:110}},
   mirror:true,alerts:{warn:100,stop:40},pred:8,autoClose:true,sound:true,
   hw:{cams:1,us:2,steerInv:false,hitchInv:false,hitchZero:0,usSwap:false}}}
 let store=defStore();
-try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);store=Object.assign(defStore(),o);store.hw=Object.assign(defStore().hw,o.hw||{});if(!o.src){const m=o.conn&&o.conn.mode==='live'?'box':'sim';for(const k in store.src)store.src[k]=m}}}catch(e){}
+try{const raw=localStorage.getItem(KEY);if(raw){const o=JSON.parse(raw);store=Object.assign(defStore(),o);store.hw=Object.assign(defStore().hw,o.hw||{});store.conn=Object.assign(defStore().conn,o.conn||{});if(!o.src){const m=o.conn&&o.conn.mode==='live'?'box':'sim';for(const k in store.src)store.src[k]=m}}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
 const prof=()=>store.profiles.find(p=>p.id===store.active);
 const veh=()=>{const p=prof();return p&&p.vehicles.find(v=>v.id===p.av)};
@@ -848,7 +849,7 @@ RENDER.settings=()=>{
    ${ck('Simulation de secours','fallback',s.fallback,'Si le boîtier ne répond plus pendant 3 s, l’appli continue en simulation, puis revient d’elle-même aux vraies mesures.')}
    <p class="aside" style="margin:0;padding:4px 16px 14px">Passe les capteurs sur « Boîtier » un par un, au fur et à mesure qu’ils marchent. Quand le volant vient du boîtier et l’attelage du simulateur, ton vrai volant conduit la voiture simulée.</p></div></div>
   <div class="set"><h2>Adresses du boîtier</h2><div class="list">
-   ${row('Capteurs (WebSocket)','conn.ws',s.conn.ws)}${row('Caméra remorque (MJPEG)','conn.cam1',s.conn.cam1)}${s.hw.cams===2?row('Caméra voiture (MJPEG)','conn.cam2',s.conn.cam2):''}</div>
+   ${row('Capteurs (WebSocket)','conn.ws',s.conn.ws)}${row('Caméra remorque (WebRTC, rapide)','conn.rtc1',s.conn.rtc1||'')}${row('Caméra remorque (MJPEG, secours)','conn.cam1',s.conn.cam1)}${s.hw.cams===2?row('Caméra voiture (WebRTC, rapide)','conn.rtc2',s.conn.rtc2||'')+row('Caméra voiture (MJPEG, secours)','conn.cam2',s.conn.cam2):''}</div>
    <p class="aside" style="margin-top:10px">Connecte d’abord la tablette au Wi-Fi « AttelView » du boîtier. Depuis le lien web en https, le navigateur bloque les flux du Pi : utilise l’APK.</p></div>
   <div class="set"><h2>Caméra de la remorque</h2><div class="list">
    ${row('Hauteur (m)','cams.c1.h',fmt(s.cams.c1.h,2),1)}${row('Inclinaison vers le bas (°)','cams.c1.pitch',s.cams.c1.pitch,1)}${row('Champ de vision horizontal (°)','cams.c1.fov',s.cams.c1.fov,1)}</div></div>
@@ -1274,10 +1275,34 @@ $$('#segLay button').forEach(b=>b.onclick=()=>{UI.lay=b.dataset.lay;setAssistCla
 $$('#segView button').forEach(b=>b.onclick=()=>{VIEW.top=b.dataset.view==='top';$$('#segView button').forEach(x=>x.classList.toggle('on',x===b))});
 $('#pip').onclick=()=>{UI.cam=UI.cam==='c1'?'c2':'c1';$$('#segCam button').forEach(x=>x.classList.toggle('on',x.dataset.cam===UI.cam));updateFeeds()};
 function setAssistClass(){const a=$('#assist');if(store.hw.cams===1)UI.cam='c1';a.className=(UI.assist?'on ':'')+'lay-'+UI.lay+((anySimInput()&&!UI.simHidden)||REPLAY.on?' sim':'')+(store.hw.cams===1?' cam1':'')}
+/* Vidéo : WebRTC (MediaMTX, via WHEP) en priorité, le flux MJPEG prend le relais si WebRTC ne répond pas */
+function rtcStop(slot){const r=slot._rtc;if(!r)return;clearTimeout(r.t);slot._rtc=null;try{r.pc&&r.pc.close()}catch(e){}const v=slot.querySelector('video');if(v)v.srcObject=null}
+async function rtcStart(slot,url){const r={url,pc:null,ok:false,t:0};slot._rtc=r;const vid=slot.querySelector('video');
+  const fail=()=>{if(slot._rtc!==r||r.t)return;const was=r.ok;r.ok=false;try{r.pc&&r.pc.close()}catch(e){}
+    r.t=setTimeout(()=>{if(slot._rtc===r){rtcStop(slot);updateFeeds()}},5000);if(was)updateFeeds()};
+  try{if(!window.RTCPeerConnection)throw new Error('WebRTC indisponible');
+    const pc=new RTCPeerConnection();r.pc=pc;pc.addTransceiver('video',{direction:'recvonly'});
+    pc.ontrack=e=>{if(vid){vid.srcObject=(e.streams&&e.streams[0])||new MediaStream([e.track]);vid.play().catch(()=>{})}};
+    pc.onconnectionstatechange=()=>{if(slot._rtc!==r)return;const st=pc.connectionState;
+      if(st==='connected'){if(!r.ok){r.ok=true;updateFeeds()}}else if(st==='failed'||st==='disconnected'||st==='closed')fail()};
+    await pc.setLocalDescription(await pc.createOffer());
+    await new Promise(res=>{if(pc.iceGatheringState==='complete')return res();const to=setTimeout(res,1500);
+      pc.addEventListener('icegatheringstatechange',()=>{if(pc.iceGatheringState==='complete'){clearTimeout(to);res()}})});
+    const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),4000);
+    const resp=await fetch(url.replace(/\/+$/,'')+'/whep',{method:'POST',headers:{'Content-Type':'application/sdp'},body:pc.localDescription.sdp,signal:ctl.signal});
+    clearTimeout(to);if(!resp.ok)throw new Error('WHEP '+resp.status);
+    const ans=await resp.text();if(slot._rtc!==r)return;
+    await pc.setRemoteDescription({type:'answer',sdp:ans});
+    setTimeout(()=>{if(slot._rtc===r&&!r.ok)fail()},6000);
+  }catch(e){fail()}}
 function updateFeeds(){const live=src('cam')==='box'&&UI.assist&&cur==='drive';const other=UI.cam==='c1'?'c2':'c1';
-  for(const [slot,which] of[[$('#mainVid'),UI.cam],[$('#pipVid'),other]]){const img=slot.querySelector('img'),url=live?store.conn[which==='c1'?'cam1':'cam2']:'';
+  for(const [slot,which] of[[$('#mainVid'),UI.cam],[$('#pipVid'),other]]){const img=slot.querySelector('img'),vid=slot.querySelector('video');
+    const rurl=live?String(store.conn[which==='c1'?'rtc1':'rtc2']||'').trim():'';
+    if(!slot._rtc||slot._rtc.url!==rurl){rtcStop(slot);if(rurl)rtcStart(slot,rurl)}
+    const rok=!!(slot._rtc&&slot._rtc.ok);
+    const url=live&&!rok?store.conn[which==='c1'?'cam1':'cam2']:'';
     if(img.dataset.src!==url){img.dataset.src=url;slot.classList.remove('nofeed');clearTimeout(img._rt);if(url){img.src=url}else{img.removeAttribute('src')}
-      img.onerror=()=>{if(!img.dataset.src)return;slot.classList.add('nofeed');clearTimeout(img._rt);img._rt=setTimeout(()=>{if(img.dataset.src)img.src=img.dataset.src+(img.dataset.src.includes('?')?'&':'?')+'t='+Date.now()},3000)}}img.style.display=url?'':'none';img.classList.toggle('mir',store.mirror);slot.dataset.which=which}}
+      img.onerror=()=>{if(!img.dataset.src)return;slot.classList.add('nofeed');clearTimeout(img._rt);img._rt=setTimeout(()=>{if(img.dataset.src)img.src=img.dataset.src+(img.dataset.src.includes('?')?'&':'?')+'t='+Date.now()},3000)}}img.style.display=url?'':'none';img.classList.toggle('mir',store.mirror);if(vid){vid.classList.toggle('mir',store.mirror);vid.style.display=rok?'block':'none'}if(rok)slot.classList.remove('nofeed');slot.dataset.which=which}}
 RENDER.drive=()=>{const v=veh(),t=trl();if(!v||!t)return;sndIcon();
   $('#idleCard').innerHTML=`<h2>${esc(v.label)}</h2><div class="sub">avec ${esc(t.name)}</div><div class="mini">${ART.rig(v,t,{play:1})}</div>
    <ul><li class="${v.calib?'ok':'warn'}">${v.calib?'Volant étalonné':'Volant pas encore étalonné'}</li><li id="senTag">Capteurs…</li>
